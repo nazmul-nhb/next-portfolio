@@ -44,6 +44,7 @@
 		"bangla",
 		"conv",
 		"esbuild",
+		"googleusercontent",
 		"ILIKE",
 		"Initialise",
 		"isoterik",
@@ -77,5 +78,6 @@
 		"শুক্র",
 		"সকাল",
 		"সন্ধ্যা"
-	]
+	],
+	"js/ts.tsdk.path": "node_modules/typescript"
 }

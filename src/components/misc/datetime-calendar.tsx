@@ -2,10 +2,10 @@
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useClock, useMediaQuery, useMount } from 'nhb-hooks';
-import { Chronos } from 'nhb-toolbox';
+import { BanglaCalendar, Chronos, digitToBangla } from 'nhb-toolbox';
 import { toTrainCase } from 'nhb-toolbox/change-case';
 import type { DayPart } from 'nhb-toolbox/date/types';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Fragment } from 'react/jsx-runtime';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -18,58 +18,29 @@ const BANGLA_WEEKDAYS = ['রবি', 'সোম', 'মঙ্গল', 'বুধ
 // Helpers
 // ------------------------------------------------------------------
 
-/** Advance a Chronos-based month by delta months, returns a Date */
+/** Advance a Chronos-based month by delta months (normalized to day 1 to avoid month-end overflow) */
 function shiftMonth(d: Date, delta: number): Date {
-    return new Chronos(d).addMonths(delta).toDate();
+    return new Chronos(d).startOf('month').addMonths(delta).toDate();
 }
 
 /**
- * Builds the day cells for a Bangla month calendar view.
- *
- * Strategy: find the Gregorian date that corresponds to Bangla day 1 of the
- * Bangla month that contains Gregorian day 14 of the given Gregorian month
- * (day 14 is always inside the correct Bangla month for any Gregorian month).
- * Then walk forward one day at a time collecting Bangla date strings until the
- * Bangla month changes, which gives us all days of that Bangla month.
+ * Builds the day cells for a Bangla month calendar view using `BanglaCalendar`.
  */
-function buildBanglaMonth(gregYear: number, gregMonth: number) {
-    // Anchor on day 16 — guaranteed to be in the correct Bangla month
-    const anchor = new Chronos(gregYear, gregMonth, 16);
+function buildBanglaMonth(bnCal: BanglaCalendar) {
+    const today = new BanglaCalendar();
+    const isCurrMonth = bnCal.year.en === today.year.en && bnCal.month.en === today.month.en;
 
-    // const anchor = target.toBangla();
-    const anchorEn = anchor.toBangla({ locale: 'en' });
-    const targetMonthNum = anchorEn.month;
-
-    // Scan backward from day 14 to find Bangla day 1
-    let cursor = anchor;
-    while (true) {
-        const bd = cursor.toBangla({ locale: 'en' });
-        if (bd.month !== targetMonthNum) {
-            // cursor went back too far — step forward one day to get back to bangla day 1
-            cursor = cursor.addDays(1);
-            break;
-        }
-        if (bd.date === 1) break;
-        cursor = cursor.addDays(-1);
-    }
-
-    const bangla1 = cursor; // Gregorian date of Bangla day 1
-    const startDow = bangla1.weekDay; // 0 = Sun
-
-    // Now walk forward collecting all days of this Bangla month
-    const days: { bDay: string; isToday: boolean }[] = [];
-    let walker = bangla1;
-    while (true) {
-        const bdEn = walker.toBangla({ locale: 'en' });
-        if (bdEn.month !== targetMonthNum) break;
-        const bdBn = walker.toBangla(); // Bangla locale for display digits
-        days.push({ bDay: bdBn.date, isToday: walker.isToday() });
-        walker = walker.addDays(1);
-    }
+    const days = Array.from({ length: bnCal.daysInMonth() }, (_, i) => {
+        const dayNum = i + 1;
+        return {
+            bDay: digitToBangla(dayNum),
+            isToday: isCurrMonth && dayNum === today.date.en,
+        };
+    });
 
     return {
-        monthYear: anchor.formatBangla('mmmm yyyy'),
-        startDow,
+        monthYear: bnCal.format('mmmm yyyy'),
+        startDow: bnCal.startOfMonth().weekDay, // 0 = Sun,
         days,
     };
 }
@@ -88,14 +59,13 @@ const DAY_PARTS: Record<DayPart, string> = {
 // ------------------------------------------------------------------
 
 interface BanglaMonthViewProps {
-    gregYear: number;
-    gregMonth: number;
+    bnDate: BanglaCalendar;
 }
 
-function BanglaMonthView({ gregYear, gregMonth }: BanglaMonthViewProps) {
+function BanglaMonthView({ bnDate }: BanglaMonthViewProps) {
     const { monthYear, startDow, days } = useMemo(() => {
-        return buildBanglaMonth(gregYear, gregMonth);
-    }, [gregYear, gregMonth]);
+        return buildBanglaMonth(bnDate);
+    }, [bnDate]);
 
     return useMount(
         <div className="w-full min-w-52 flex-1 shrink-0 text-sm font-tiro">
@@ -150,7 +120,8 @@ export default function DateTimeCalendar() {
     const [open, setOpen] = useState(false);
     const [isBnCal, setIsBnCal] = useState(false);
     const [isBnTime, setIsBnTime] = useState(!isBnCal);
-    const [month, setMonth] = useState<Date>(new Date());
+    const [month, setMonth] = useState<Date>(() => new Date());
+    const [bnMonth, setBnMonth] = useState<BanglaCalendar>(() => new BanglaCalendar());
 
     // const pathname = usePathname();
 
@@ -168,10 +139,39 @@ export default function DateTimeCalendar() {
               );
     }, [time, isBnTime]);
 
-    const nextMonth = useMemo(() => shiftMonth(month, 1), [month]);
+    const handlePrev = useCallback(() => {
+        if (isBnCal) {
+            setBnMonth((m) => m.addMonths(-1, false));
+        } else {
+            setMonth((m) => shiftMonth(m, -1));
+        }
+    }, [isBnCal]);
 
-    const handlePrev = useCallback(() => setMonth((m) => shiftMonth(m, -1)), []);
-    const handleNext = useCallback(() => setMonth((m) => shiftMonth(m, 1)), []);
+    const handleNext = useCallback(() => {
+        if (isBnCal) {
+            setBnMonth((m) => m.addMonths(1, false));
+        } else {
+            setMonth((m) => shiftMonth(m, 1));
+        }
+    }, [isBnCal]);
+
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (open) {
+                if (event.key === 'ArrowLeft') {
+                    handlePrev();
+                } else if (event.key === 'ArrowRight') {
+                    handleNext();
+                }
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [handleNext, handlePrev, open]);
 
     return useMount(
         <Popover onOpenChange={setOpen} open={open}>
@@ -181,10 +181,6 @@ export default function DateTimeCalendar() {
                     className={cn(
                         'fixed z-50 font-source-sans',
                         'right-3 bottom-3',
-                        // isMobile ? 'left-6' : 'right-6',
-                        // isMobile && !(isAdminPath(pathname) || pathname.startsWith('/tools'))
-                        //     ? 'bottom-6'
-                        //     : 'bottom-19',
                         'size-12.5 rounded-full shadow-xl',
                         'bg-primary text-primary-foreground',
                         'flex flex-col items-center justify-center gap-0.5',
@@ -270,17 +266,7 @@ export default function DateTimeCalendar() {
                 <div className="p-3">
                     {isBnCal ? (
                         <Fragment>
-                            <div className="flex gap-4 md:flex-row flex-col">
-                                <BanglaMonthView
-                                    gregMonth={month.getMonth()}
-                                    gregYear={month.getFullYear()}
-                                />
-                                {/* <div className="w-px bg-border self-stretch" /> */}
-                                <BanglaMonthView
-                                    gregMonth={nextMonth.getMonth()}
-                                    gregYear={nextMonth.getFullYear()}
-                                />
-                            </div>
+                            <BanglaMonthView bnDate={bnMonth} />
 
                             <div
                                 className={cn(
