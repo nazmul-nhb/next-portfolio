@@ -1,10 +1,13 @@
 'use client';
 
-import type { ColumnDef } from '@tanstack/react-table';
 import { Trash2 } from 'lucide-react';
 import { Chronos, formatDate } from 'nhb-toolbox';
 import { Fragment } from 'react/jsx-runtime';
-import { DataTable, SortableColumn } from '@/components/misc/data-table';
+import {
+    DataTable,
+    type DataTableColumnDef,
+    SortableColumn,
+} from '@/components/misc/data-table';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { ExpenseItem } from '@/types/expenses';
@@ -25,7 +28,7 @@ export default function ExpenseTable({
     handleDeleteEntry,
     money,
 }: ExpenseTableProps) {
-    const columns: ColumnDef<ExpenseItem>[] = [
+    const columns: DataTableColumnDef<ExpenseItem>[] = [
         {
             accessorKey: 'title',
             header: ({ column }) => <SortableColumn column={column} header="Title" />,

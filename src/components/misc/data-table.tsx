@@ -3,12 +3,15 @@
 import {
     type Column,
     type ColumnDef,
-    flexRender,
-    getCoreRowModel,
-    getSortedRowModel,
+    createSortedRowModel,
     type RowData,
+    rowSortingFeature,
     type SortingState,
-    useReactTable,
+    sortFn_alphanumeric,
+    sortFn_datetime,
+    sortFn_text,
+    tableFeatures,
+    useTable,
 } from '@tanstack/react-table';
 import { ArrowUpDown, TableIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -23,21 +26,38 @@ import {
 } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 
-interface DataTableProps<Data, Value = unknown> {
-    columns: ColumnDef<Data, Value>[];
+const dataTableFeatures = tableFeatures({
+    rowSortingFeature,
+    sortedRowModel: createSortedRowModel(),
+    sortFns: {
+        alphanumeric: sortFn_alphanumeric,
+        text: sortFn_text,
+        datetime: sortFn_datetime,
+    },
+});
+
+export type DataTableFeatures = typeof dataTableFeatures;
+
+export type DataTableColumnDef<Data extends RowData, Value = unknown> = ColumnDef<
+    DataTableFeatures,
+    Data,
+    Value
+>;
+
+interface DataTableProps<Data extends RowData> {
+    columns: DataTableColumnDef<Data>[];
     data: Data[];
 }
 
-export function DataTable<Data, Value>({ columns, data }: DataTableProps<Data, Value>) {
+export function DataTable<Data extends RowData>({ columns, data }: DataTableProps<Data>) {
     const [sorting, setSorting] = useState<SortingState>([]);
 
-    const table = useReactTable({
-        data: data,
-        columns: columns,
-        getCoreRowModel: getCoreRowModel<Data>(),
-        onSortingChange: setSorting,
-        getSortedRowModel: getSortedRowModel<Data>(),
+    const table = useTable({
+        data,
+        columns,
         state: { sorting },
+        onSortingChange: setSorting,
+        features: dataTableFeatures,
     });
 
     return (
@@ -46,34 +66,23 @@ export function DataTable<Data, Value>({ columns, data }: DataTableProps<Data, V
                 <TableHeader className="select-none">
                     {table.getHeaderGroups().map((headerGroup) => (
                         <TableRow key={headerGroup.id}>
-                            {headerGroup.headers.map((header) => {
-                                return (
-                                    <TableHead key={header.id}>
-                                        {header.isPlaceholder
-                                            ? null
-                                            : flexRender(
-                                                  header.column.columnDef.header,
-                                                  header.getContext()
-                                              )}
-                                    </TableHead>
-                                );
-                            })}
+                            {headerGroup.headers.map((header) => (
+                                <TableHead key={header.id}>
+                                    {header.isPlaceholder ? null : (
+                                        <table.FlexRender header={header} />
+                                    )}
+                                </TableHead>
+                            ))}
                         </TableRow>
                     ))}
                 </TableHeader>
                 <TableBody>
                     {table.getRowModel().rows?.length ? (
                         table.getRowModel().rows.map((row) => (
-                            <TableRow
-                                data-state={row.getIsSelected() && 'selected'}
-                                key={row.id}
-                            >
-                                {row.getVisibleCells().map((cell) => (
+                            <TableRow key={row.id}>
+                                {row.getAllCells().map((cell) => (
                                     <TableCell key={cell.id}>
-                                        {flexRender(
-                                            cell.column.columnDef.cell,
-                                            cell.getContext()
-                                        )}
+                                        <table.FlexRender cell={cell} />
                                     </TableCell>
                                 ))}
                             </TableRow>
@@ -97,11 +106,11 @@ export function DataTable<Data, Value>({ columns, data }: DataTableProps<Data, V
 
 export type SortableProps<Data extends RowData, Value = unknown> = {
     header: string;
-    column: Column<Data, Value>;
+    column: Column<DataTableFeatures, Data, Value>;
     className?: string;
 };
 
-export function SortableColumn<Data extends RowData, Value>({
+export function SortableColumn<Data extends RowData, Value = unknown>({
     column,
     header,
     className,
