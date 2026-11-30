@@ -15,6 +15,7 @@ import {
     Upload,
 } from 'lucide-react';
 import type { JSX } from 'react';
+import { PhotoProvider, PhotoView } from 'react-photo-view';
 import EmptyData from '@/components/misc/empty-data';
 import SmartAlert from '@/components/misc/smart-alert';
 import { Badge } from '@/components/ui/badge';
@@ -427,7 +428,7 @@ export default function PhotoCardControls({
             ),
         },
         {
-            id: 'export',
+            id: 'export/import',
             section: (
                 <div className="space-y-1.5">
                     <Card className="rounded-none">
@@ -482,77 +483,90 @@ export default function PhotoCardControls({
                                 </div>
                             ) : savedCards.length > 0 ? (
                                 <div className="grid gap-4 md:grid-cols-2">
-                                    {savedCards.map((card) => (
-                                        <div
-                                            className="space-y-3 rounded-xl border p-1.5"
-                                            key={card.id}
-                                        >
-                                            <div className="overflow-hidden rounded-lg border bg-muted/30">
-                                                {previewUrls[card.id] ? (
-                                                    // biome-ignore lint/performance/noImgElement: used only for preview thumbnails
-                                                    <img
-                                                        alt="Saved card preview"
-                                                        className="aspect-video w-full object-cover"
-                                                        src={previewUrls[card.id]}
-                                                    />
-                                                ) : (
-                                                    <div className="flex aspect-video items-center justify-center text-sm text-muted-foreground">
-                                                        Preview unavailable
-                                                    </div>
-                                                )}
-                                            </div>
+                                    {savedCards.map((card) => {
+                                        const previewUrl = previewUrls[card.id];
 
-                                            <div className="space-y-1">
-                                                <p className="text-sm font-medium">
-                                                    {card.config.width} × {card.config.height}px
-                                                </p>
-                                                <p className="text-xs text-muted-foreground">
-                                                    Saved{' '}
-                                                    {new Date(card.createdAt).toLocaleString()}
-                                                </p>
-                                            </div>
+                                        return (
+                                            <div
+                                                className="space-y-3 rounded-xl border p-1.5"
+                                                key={card.id}
+                                            >
+                                                <div className="overflow-hidden rounded-lg border bg-muted/30">
+                                                    {previewUrl ? (
+                                                        <PhotoProvider>
+                                                            <PhotoView
+                                                                key={card.id}
+                                                                src={previewUrl}
+                                                            >
+                                                                <img
+                                                                    alt="Saved card preview"
+                                                                    className="aspect-video w-full object-cover cursor-pointer"
+                                                                    src={previewUrl}
+                                                                />
+                                                            </PhotoView>
+                                                        </PhotoProvider>
+                                                    ) : (
+                                                        <div className="flex aspect-video items-center justify-center text-sm text-muted-foreground">
+                                                            Preview unavailable
+                                                        </div>
+                                                    )}
+                                                </div>
 
-                                            <div className="flex flex-wrap gap-1">
-                                                <Button
-                                                    onClick={() => onLoadSaved(card)}
-                                                    size="sm"
-                                                    type="button"
-                                                    variant="secondary"
-                                                >
-                                                    Load
-                                                </Button>
-                                                <Button
-                                                    onClick={() =>
-                                                        onDownloadSaved(card, 'image/png')
-                                                    }
-                                                    size="sm"
-                                                    type="button"
-                                                    variant="outline"
-                                                >
-                                                    PNG
-                                                </Button>
-                                                <Button
-                                                    onClick={() =>
-                                                        onDownloadSaved(card, 'image/jpeg')
-                                                    }
-                                                    size="sm"
-                                                    type="button"
-                                                    variant="outline"
-                                                >
-                                                    JPEG
-                                                </Button>
-                                                <Button
-                                                    onClick={() => onDeleteSaved(card.id)}
-                                                    size="sm"
-                                                    type="button"
-                                                    variant="destructive"
-                                                >
-                                                    <Trash2 />
-                                                    Delete
-                                                </Button>
+                                                <div className="space-y-1">
+                                                    <p className="text-sm font-medium">
+                                                        {card.config.width} ×{' '}
+                                                        {card.config.height}px
+                                                    </p>
+                                                    <p className="text-xs text-muted-foreground">
+                                                        Saved{' '}
+                                                        {new Date(
+                                                            card.createdAt
+                                                        ).toLocaleString()}
+                                                    </p>
+                                                </div>
+
+                                                <div className="flex flex-wrap gap-1">
+                                                    <Button
+                                                        onClick={() => onLoadSaved(card)}
+                                                        size="sm"
+                                                        type="button"
+                                                        variant="secondary"
+                                                    >
+                                                        Load
+                                                    </Button>
+                                                    <Button
+                                                        onClick={() =>
+                                                            onDownloadSaved(card, 'image/png')
+                                                        }
+                                                        size="sm"
+                                                        type="button"
+                                                        variant="outline"
+                                                    >
+                                                        PNG
+                                                    </Button>
+                                                    <Button
+                                                        onClick={() =>
+                                                            onDownloadSaved(card, 'image/jpeg')
+                                                        }
+                                                        size="sm"
+                                                        type="button"
+                                                        variant="outline"
+                                                    >
+                                                        JPEG
+                                                    </Button>
+                                                    <Button
+                                                        onClick={() => onDeleteSaved(card.id)}
+                                                        size="sm"
+                                                        type="button"
+                                                        variant="destructive"
+                                                    >
+                                                        <Trash2 />
+                                                        Delete
+                                                    </Button>
+                                                </div>
                                             </div>
-                                        </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                             ) : (
                                 <EmptyData

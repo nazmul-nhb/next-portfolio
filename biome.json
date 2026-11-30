@@ -87,6 +87,14 @@
                     "suspicious": { "noConsole": "off" }
                 }
             }
+        },
+        {
+            "includes": ["**/*/photo-card/**/*.tsx"],
+            "linter": {
+                "rules": {
+                    "performance": { "noImgElement": "off" }
+                }
+            }
         }
     ]
 }
